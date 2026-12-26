@@ -1,10 +1,10 @@
 """Platform bridge — multiplex messages across Telegram, Discord, fleet, MUD with transforms."""
 import time
-import hashlib
 from dataclasses import dataclass, field
-from typing import Optional, Callable
+from typing import Callable
 from collections import defaultdict
 from enum import Enum
+
 
 class Platform(Enum):
     TELEGRAM = "telegram"
@@ -14,9 +14,11 @@ class Platform(Enum):
     WEB = "web"
     MCP = "mcp"
 
+
 class MessageDirection(Enum):
     INBOUND = "inbound"
     OUTBOUND = "outbound"
+
 
 @dataclass
 class BridgeMessage:
@@ -31,6 +33,7 @@ class BridgeMessage:
     metadata: dict = field(default_factory=dict)
     transformed: bool = False
 
+
 @dataclass
 class PlatformConnection:
     platform: Platform
@@ -39,6 +42,7 @@ class PlatformConnection:
     messages_sent: int = 0
     messages_received: int = 0
     errors: int = 0
+
 
 @dataclass
 class TransformRule:
@@ -50,6 +54,7 @@ class TransformRule:
     max_length: int = 0
     prepend: str = ""
     append: str = ""
+
 
 class PlatformBridge:
     def __init__(self):
@@ -101,7 +106,7 @@ class PlatformBridge:
                 content=transformed.content, sender=message.sender,
                 room=message.room, reply_to=message.id,
                 metadata={**transformed.metadata, "source_platform": message.platform.value,
-                         "source_id": message.id}
+                          "source_id": message.id}
             )
             # Send via handler
             handler = self._handlers.get(target_platform.value)
@@ -109,7 +114,7 @@ class PlatformBridge:
                 try:
                     handler(bridged)
                     conn.messages_sent += 1
-                except Exception as e:
+                except Exception:
                     conn.errors += 1
                     self._stats["errors"] += 1
                     continue
@@ -130,21 +135,21 @@ class PlatformBridge:
             if rule.strip_mentions:
                 import re
                 result = BridgeMessage(**{**result.__dict__,
-                    "content": re.sub(r'@\w+', '', result.content).strip()})
+                                          "content": re.sub(r'@\w+', '', result.content).strip()})
             if rule.max_length and len(result.content) > rule.max_length:
                 result = BridgeMessage(**{**result.__dict__,
-                    "content": result.content[:rule.max_length] + "..."})
+                                          "content": result.content[:rule.max_length] + "..."})
             if rule.prepend:
                 result = BridgeMessage(**{**result.__dict__,
-                    "content": rule.prepend + result.content})
+                                          "content": rule.prepend + result.content})
             if rule.append:
                 result = BridgeMessage(**{**result.__dict__,
-                    "content": result.content + rule.append})
+                                          "content": result.content + rule.append})
             if rule.fn:
                 try:
                     new_content = rule.fn(result.content)
                     result = BridgeMessage(**{**result.__dict__, "content": new_content})
-                except:
+                except Exception:
                     pass
         return result
 
@@ -156,7 +161,7 @@ class PlatformBridge:
         # Default: bridge to all connected except source
         if not targets:
             targets = {p for p, c in self._connections.items()
-                      if c.connected and p != message.platform}
+                       if c.connected and p != message.platform}
         targets.discard(message.platform)
         return list(targets)
 
